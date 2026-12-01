@@ -81,18 +81,26 @@ function App() {
 
     const refresh = useCallback(async () => {
         setError('');
-        try {
-            const [statusData, logData] = await Promise.all([
-                request<StatusResponse>('/api/status'),
-                request<{ items: LogItem[] }>('/api/logs'),
-            ]);
-            setStatus(statusData);
-            setLogs(logData.items || []);
-        } catch (e) {
-            setError(e instanceof Error ? e.message : 'Gagal memuat data.');
-        } finally {
-            setLoading(false);
+        const [statusResult, logsResult] = await Promise.allSettled([
+            request<StatusResponse>('/api/status'),
+            request<{ items: LogItem[] }>('/api/logs'),
+        ]);
+
+        const errors: string[] = [];
+        if (statusResult.status === 'fulfilled') {
+            setStatus(statusResult.value);
+        } else {
+            errors.push(statusResult.reason instanceof Error ? statusResult.reason.message : 'Gagal memeriksa konfigurasi.');
         }
+
+        if (logsResult.status === 'fulfilled') {
+            setLogs(logsResult.value.items || []);
+        } else {
+            errors.push('Riwayat sinkronisasi tidak dapat dimuat. Periksa koneksi database aplikasi.');
+        }
+
+        if (errors.length) setError(errors.join(' '));
+        setLoading(false);
     }, []);
 
     useEffect(() => {
