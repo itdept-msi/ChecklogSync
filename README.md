@@ -1,81 +1,58 @@
-# Checklog Sync Manager (Laravel 13)
+<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-Aplikasi lokal terpisah untuk memantau dan menjalankan sinkronisasi Checklog WDMS ke SecurityApp.
+<p align="center">
+<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+</p>
 
-## Teknologi
-- Laravel 13
-- Blade + Tailwind CSS (dashboard sederhana memakai CSS mandiri)
-- SQLite untuk riwayat sinkronisasi
-- PostgreSQL WDMS sebagai sumber Checklog
-- Laravel HTTP Client untuk mengirim data ke SecurityApp
-- Docker Compose
+## About Laravel
 
-## Penting: starter project, belum integrasi produksi
-Folder ini berisi file aplikasi yang akan disalin ke project Laravel 13 baru. Logika sinkronisasi aktual sengaja belum ditebak: endpoint SecurityApp, skema payload, filter anggota terjadwal, autentikasi, dan aturan waktu harus diambil dari script `SecurityApp_CheckLog_Sync.py` yang saat ini berjalan.
+Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
-Jangan jalankan sinkronisasi produksi sebelum integrasi script lama selesai dan diuji.
+- [Simple, fast routing engine](https://laravel.com/docs/routing).
+- [Powerful dependency injection container](https://laravel.com/docs/container).
+- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
+- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
+- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
+- [Robust background job processing](https://laravel.com/docs/queues).
+- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
 
-## 1. Buat project Laravel 13
-Pastikan PHP 8.4+ dan Composer tersedia di komputer pengembangan.
+Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
-```powershell
-mkdir D:\Application\ChecklogSync
-cd D:\Application\ChecklogSync
-composer create-project laravel/laravel:^13.0 .
+## Learning Laravel
+
+Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+
+In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+
+You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+
+## Agentic Development
+
+Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+
+```bash
+composer require laravel/boost --dev
+
+php artisan boost:install
 ```
 
-## 2. Salin file starter
-Salin isi folder `laravel-overlay` dari paket ini ke root project Laravel yang baru. Izinkan penggabungan folder `app`, `database`, `resources`, dan `routes`.
+Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
 
-## 3. Siapkan SQLite
-Buat file database:
+## Contributing
 
-```powershell
-New-Item database\database.sqlite -ItemType File
-```
+Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
 
-Atur `.env`:
+## Code of Conduct
 
-```env
-APP_NAME="Checklog Sync Manager"
-APP_ENV=local
-APP_DEBUG=false
-APP_URL=http://localhost:8000
+In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
 
-DB_CONNECTION=sqlite
-DB_DATABASE=database/database.sqlite
+## Security Vulnerabilities
 
-WDMS_HOST=192.168.1.100
-WDMS_PORT=5432
-WDMS_DATABASE=nama_database_wdms
-WDMS_USERNAME=readonly_user
-WDMS_PASSWORD=GANTI_PASSWORD
+If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
-SECURITYAPP_API_BASE_URL=https://patroli.mitrasaruta.co.id
-SECURITYAPP_API_TOKEN=GANTI_TOKEN
-```
+## License
 
-Jangan membagikan `.env` atau memasukkan kredensial ke Git.
-
-## 4. Migrasi dan jalankan
-```powershell
-php artisan migrate
-php artisan serve --host=0.0.0.0 --port=8000
-```
-
-Buka `http://localhost:8000`.
-
-## 5. Endpoint dashboard
-- `GET /` — dashboard
-- `GET /api/status` — status konfigurasi
-- `GET /api/logs` — riwayat sinkronisasi
-- `POST /api/sync` — pemicu sinkronisasi (saat ini memberi respons belum terintegrasi)
-
-## Docker
-Dockerfile dan docker-compose.yml disediakan sebagai contoh. Jalankan dari root project Laravel setelah file overlay disalin dan `.env` diisi:
-
-```powershell
-docker compose up -d --build
-```
-
-Dashboard belum dilengkapi autentikasi. Untuk tahap awal, bind port hanya ke localhost atau jaringan internal tepercaya. Jangan expose dashboard ke internet.
+The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
