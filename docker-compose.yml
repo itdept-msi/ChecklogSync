@@ -40,6 +40,30 @@ services:
     volumes:
       - checklog_sync_storage:/var/www/html/storage
 
+  checklog-sync-scheduler:
+    build: .
+    container_name: checklog-sync-scheduler
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-checklog_sync}
+      DB_USERNAME: ${DB_USERNAME:-checklog_user}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - checklog_sync_storage:/var/www/html/storage
+
 volumes:
   checklog_sync_pgdata:
   checklog_sync_storage:
