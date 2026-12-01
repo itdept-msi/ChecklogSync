@@ -10,13 +10,21 @@
         h1{font-size:28px;margin:4px 0}h2{font-size:18px;margin:0 0 12px}.muted{color:#64748b}
         .eyebrow{font-size:11px;letter-spacing:.12em;font-weight:700;color:#64748b}
         .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}
-        .panel{background:white;border:1px solid #e5eaf2;border-radius:14px;padding:22px;box-shadow:0 3px 14px #0f172a08}
+        .panel{background:white;border:1px solid #e5eaf2;border-radius:14px;padding:22px;box-shadow:0 3px 14px #0f172a08;margin-bottom:18px}
         .badge{background:#e2e8f0;border-radius:99px;padding:8px 12px;font-size:12px;font-weight:700}
         button{border:0;border-radius:9px;padding:11px 16px;background:#2563eb;color:white;font-weight:700;cursor:pointer}
-        button:disabled{background:#94a3b8;cursor:not-allowed}.table-wrap{overflow:auto}
-        table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf0f5;vertical-align:top}
-        th{color:#64748b}footer{padding:22px 0;color:#94a3b8;font-size:12px}
-        @media(max-width:700px){.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+        button.secondary{background:#e2e8f0;color:#172033}button:disabled{background:#94a3b8;cursor:not-allowed}
+        .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}
+        th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf0f5;vertical-align:top}th{color:#64748b}
+        footer{padding:22px 0;color:#94a3b8;font-size:12px}
+        label{display:block;font-weight:600;margin-bottom:7px}.time-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+        input[type=time]{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white}
+        .toggle{display:flex;align-items:center;gap:10px;margin:14px 0 20px}.toggle input{width:18px;height:18px}
+        .actions{display:flex;gap:10px;align-items:center;margin-top:20px;flex-wrap:wrap}
+        .notice{padding:12px 14px;background:#eff6ff;border-radius:9px;color:#1e40af;margin-top:14px}
+        #saveMessage{min-height:20px}.next-times{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+        .time-chip{background:#f1f5f9;border-radius:8px;padding:10px 14px;font-weight:700;font-size:16px}
+        @media(max-width:700px){.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.time-grid{grid-template-columns:1fr}}
     </style>
 </head>
 <body>
@@ -27,7 +35,21 @@
     </header>
     <section class="grid">
         <article class="panel"><h2>Status konfigurasi</h2><p id="statusText" class="muted">Memuat...</p><ul id="issues"></ul></article>
-        <article class="panel"><h2>Sinkronisasi manual</h2><p class="muted">Mesin sinkronisasi akan diaktifkan setelah script lama diintegrasikan.</p><button id="sync" disabled>Jalankan Sinkronisasi</button><p id="message" class="muted"></p></article>
+        <article class="panel"><h2>Sinkronisasi manual</h2><p class="muted">Jalankan proses secara manual setelah integrasi mesin sinkronisasi selesai.</p><button id="sync" disabled>Jalankan Sinkronisasi</button><p id="message" class="muted"></p></article>
+    </section>
+    <section class="panel">
+        <h2>Pengaturan Jadwal Otomatis</h2>
+        <p class="muted">Atur tiga waktu sinkronisasi harian. Zona waktu mengikuti Asia/Jakarta.</p>
+        <label class="toggle"><input type="checkbox" id="scheduleEnabled" checked> Aktifkan sinkronisasi otomatis</label>
+        <div class="time-grid">
+            <div><label for="time1">Jadwal pertama</label><input type="time" id="time1" value="07:30" required></div>
+            <div><label for="time2">Jadwal kedua</label><input type="time" id="time2" value="15:30" required></div>
+            <div><label for="time3">Jadwal ketiga</label><input type="time" id="time3" value="23:30" required></div>
+        </div>
+        <div class="notice">Jadwal yang tersimpan akan dijalankan setiap hari pada waktu di atas (WIB).</div>
+        <div class="actions"><button id="saveSchedule">Simpan Pengaturan</button><button class="secondary" id="reloadSchedule">Muat Ulang</button></div>
+        <p id="saveMessage" class="muted" role="status"></p>
+        <div><strong>Jadwal aktif saat ini</strong><div class="next-times" id="schedulePreview"></div></div>
     </section>
     <section class="panel">
         <div class="head"><div><h2>Riwayat sinkronisasi</h2><p class="muted">50 proses terakhir</p></div><button id="refresh">Muat ulang</button></div>
@@ -36,19 +58,37 @@
     <footer>Checklog Sync Manager · Laravel</footer>
 </main>
 <script>
+const byId = id => document.getElementById(id);
+function showSchedule(times){const target=byId('schedulePreview');target.replaceChildren();(times||[]).forEach(time=>{const span=document.createElement('span');span.className='time-chip';span.textContent=time;target.append(span)});}
+async function loadSchedule(){
+ const response=await fetch('/api/settings/schedule');if(!response.ok)throw new Error('Tidak dapat membaca pengaturan jadwal.');
+ const data=await response.json();byId('scheduleEnabled').checked=data.enabled;
+ (data.run_times||['07:30','15:30','23:30']).forEach((time,index)=>{if(byId('time'+(index+1)))byId('time'+(index+1)).value=time});
+ showSchedule(data.run_times);
+}
 async function refresh(){
  const [s,l]=await Promise.all([fetch('/api/status').then(r=>r.json()),fetch('/api/logs').then(r=>r.json())]);
- document.getElementById('status').textContent=s.ready?'Konfigurasi siap':'Belum dikonfigurasi';
- document.getElementById('statusText').textContent=s.ready?'Konfigurasi dasar tersedia.':'Lengkapi konfigurasi berikut.';
- const ul=document.getElementById('issues');ul.replaceChildren();
+ byId('status').textContent=s.ready?'Konfigurasi siap':'Belum dikonfigurasi';
+ byId('statusText').textContent=s.ready?'Konfigurasi dasar tersedia.':'Lengkapi konfigurasi berikut.';
+ const ul=byId('issues');ul.replaceChildren();
  (s.configuration_issues||[]).forEach(x=>{const li=document.createElement('li');li.textContent=x;ul.append(li)});
- const body=document.getElementById('rows');body.replaceChildren();
+ const body=byId('rows');body.replaceChildren();
  if(!l.items.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Belum ada riwayat.';tr.append(td);body.append(tr)}
  l.items.forEach(x=>{const tr=document.createElement('tr');[x.started_at,x.status,x.found,x.sent,x.failed,x.message||''].forEach(v=>{const td=document.createElement('td');td.textContent=v??'';tr.append(td)});body.append(tr)});
 }
-document.getElementById('refresh').addEventListener('click',refresh);
-document.getElementById('sync').addEventListener('click',async()=>{const r=await fetch('/api/sync',{method:'POST'});const d=await r.json();document.getElementById('message').textContent=d.message||d.detail||'Selesai';refresh()});
-refresh();
+byId('saveSchedule').addEventListener('click',async()=>{
+ const times=[byId('time1').value,byId('time2').value,byId('time3').value];
+ const message=byId('saveMessage');message.textContent='Menyimpan...';
+ try{
+  const response=await fetch('/api/settings/schedule',{method:'PUT',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({enabled:byId('scheduleEnabled').checked,run_times:times})});
+  const data=await response.json();if(!response.ok)throw new Error(data.message||'Gagal menyimpan pengaturan.');
+  message.textContent=data.message;showSchedule(data.run_times);
+ }catch(error){message.textContent=error.message;}
+});
+byId('reloadSchedule').addEventListener('click',()=>loadSchedule().then(()=>byId('saveMessage').textContent='Pengaturan dimuat ulang.').catch(e=>byId('saveMessage').textContent=e.message));
+byId('refresh').addEventListener('click',refresh);
+byId('sync').addEventListener('click',async()=>{const r=await fetch('/api/sync',{method:'POST'});const d=await r.json();byId('message').textContent=d.message||d.detail||'Selesai';refresh()});
+Promise.all([loadSchedule(),refresh()]).catch(error=>byId('saveMessage').textContent=error.message);
 </script>
 </body>
 </html>
