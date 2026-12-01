@@ -26,14 +26,14 @@ class RunChecklogSync extends Command
 
             $run->update([
                 'finished_at' => now(),
-                'status' => 'success',
+                'status' => ((int) ($result['failed'] ?? 0)) > 0 ? 'partial' : 'success',
                 'found' => (int) ($result['found'] ?? 0),
                 'sent' => (int) ($result['sent'] ?? 0),
                 'failed' => (int) ($result['failed'] ?? 0),
                 'message' => $result['message'] ?? 'Sinkronisasi selesai.',
             ]);
 
-            $this->info('Sinkronisasi berhasil.');
+            $this->info($result['message'] ?? 'Sinkronisasi berhasil.');
 
             return self::SUCCESS;
         } catch (Throwable $exception) {
