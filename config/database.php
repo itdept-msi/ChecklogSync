@@ -104,7 +104,7 @@ return [
         'wdms' => [
             'driver' => 'pgsql',
             'url' => env('WDMS_URL'),
-            'host' => env('WDMS_HOST', 'host.docker.internal'),
+            'host' => env('WDMS_HOST', '127.0.0.1'),
             'port' => env('WDMS_PORT', '5432'),
             'database' => env('WDMS_DATABASE', 'postgres'),
             'username' => env('WDMS_USERNAME', 'postgres'),
