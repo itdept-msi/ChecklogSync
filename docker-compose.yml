@@ -7,6 +7,8 @@ services:
       POSTGRES_DB: ${DB_DATABASE:-checklog_sync}
       POSTGRES_USER: ${DB_USERNAME:-checklog_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
     volumes:
       - checklog_sync_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -15,55 +17,5 @@ services:
       timeout: 5s
       retries: 10
 
-  checklog-sync-manager:
-    build: .
-    container_name: securityapp-checklog-sync-manager
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      APP_URL: http://localhost:8000
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-checklog_sync}
-      DB_USERNAME: ${DB_USERNAME:-checklog_user}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      CACHE_STORE: file
-      SESSION_DRIVER: file
-      QUEUE_CONNECTION: sync
-    ports:
-      - "127.0.0.1:8000:8000"
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - checklog_sync_storage:/var/www/html/storage
-
-  checklog-sync-scheduler:
-    build: .
-    container_name: checklog-sync-scheduler
-    restart: unless-stopped
-    command: ["php", "artisan", "schedule:work"]
-    env_file:
-      - .env
-    environment:
-      APP_ENV: ${APP_ENV:-local}
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-checklog_sync}
-      DB_USERNAME: ${DB_USERNAME:-checklog_user}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      CACHE_STORE: file
-      SESSION_DRIVER: file
-      QUEUE_CONNECTION: sync
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - checklog_sync_storage:/var/www/html/storage
-
 volumes:
   checklog_sync_pgdata:
-  checklog_sync_storage:
