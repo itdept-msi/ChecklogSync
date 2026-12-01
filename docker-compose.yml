@@ -38,7 +38,8 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ./storage:/var/www/html/storage
+      - checklog_sync_storage:/var/www/html/storage
 
 volumes:
   checklog_sync_pgdata:
+  checklog_sync_storage:
