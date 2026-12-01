@@ -409,18 +409,46 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function sync(): JsonResponse
+    public function sync(\\App\\Services\\ChecklogSyncService $service): JsonResponse
     {
         $run = SyncRun::query()->create([
             'started_at' => now(),
-            'status' => 'needs_setup',
-            'message' => 'Mesin sinkronisasi belum diintegrasikan dengan script Python lama.',
+            'status' => 'running',
+            'message' => 'Sinkronisasi Laravel langsung dimulai.',
         ]);
 
-        return response()->json([
-            'ok' => false,
-            'run_id' => $run->id,
-            'message' => 'Integrasi belum dipasang. Belum ada data yang dikirim.',
-        ], 501);
+        try {
+            $result = $service->run();
+            $failed = (int) ($result['failed'] ?? 0);
+            $run->update([
+                'finished_at' => now(),
+                'status' => $failed > 0 ? 'partial' : 'success',
+                'found' => (int) ($result['found'] ?? 0),
+                'sent' => (int) ($result['sent'] ?? 0),
+                'failed' => $failed,
+                'message' => $result['message'] ?? 'Sinkronisasi selesai.',
+            ]);
+
+            return response()->json([
+                'ok' => true,
+                'run_id' => $run->id,
+                'result' => $result,
+                'message' => $result['message'] ?? 'Sinkronisasi selesai.',
+            ]);
+        } catch (\\Throwable $exception) {
+            report($exception);
+            $run->update([
+                'finished_at' => now(),
+                'status' => 'failed',
+                'message' => $exception->getMessage(),
+            ]);
+
+            return response()->json([
+                'ok' => false,
+                'run_id' => $run->id,
+                'message' => $exception->getMessage(),
+            ], 500);
+        }
     }
+
 }
