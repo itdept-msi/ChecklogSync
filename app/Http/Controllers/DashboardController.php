@@ -184,7 +184,7 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function sync(\\App\\Services\\ChecklogSyncService $service): JsonResponse
+    public function sync(\App\Services\ChecklogSyncService $service): JsonResponse
     {
         $run = SyncRun::query()->create([
             'started_at' => now(),
@@ -409,7 +409,7 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function sync(\\App\\Services\\ChecklogSyncService $service): JsonResponse
+    public function sync(\App\Services\ChecklogSyncService $service): JsonResponse
     {
         $run = SyncRun::query()->create([
             'started_at' => now(),
@@ -435,7 +435,7 @@ class DashboardController extends Controller
                 'result' => $result,
                 'message' => $result['message'] ?? 'Sinkronisasi selesai.',
             ]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
             $run->update([
                 'finished_at' => now(),
