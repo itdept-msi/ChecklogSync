@@ -4,7 +4,7 @@ Aplikasi lokal untuk memantau dan menjalankan sinkronisasi checklog dari databas
 
 ## Struktur project
 
-Repository ini menggunakan satu aplikasi Laravel di root repository. Tidak ada lagi project Laravel kedua di dalam folder `laravel/` atau folder overlay terpisah.
+Repository ini menggunakan satu aplikasi Laravel di root repository.
 
 ```text
 ChecklogSync/
@@ -28,8 +28,8 @@ ChecklogSync/
 
 - PHP 8.4+
 - Composer 2
-- Docker Desktop dengan Docker Compose (direkomendasikan untuk PostgreSQL)
-- Node.js hanya jika mengubah atau membangun asset frontend
+- Node.js 20+ dan npm
+- PostgreSQL lokal (Windows) atau PostgreSQL Docker
 
 ## Persiapan konfigurasi
 
@@ -39,76 +39,84 @@ Jalankan dari root repository:
 Copy-Item .env.example .env
 ```
 
-Edit `.env` dan isi nilai berikut:
-- `APP_KEY`: biarkan kosong dahulu, kemudian generate dengan Artisan.
-- `DB_PASSWORD`: password kuat untuk PostgreSQL lokal.
-- `WDMS_*`: host, database, username read-only, dan password WDMS.
-- `SECURITYAPP_API_TOKEN`: token API SecurityApp.
+Edit `.env`:
+- Atur `APP_ENV=local` dan `APP_DEBUG=true` selama pengembangan lokal.
+- Isi `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` sesuai PostgreSQL aplikasi.
+- Isi `WDMS_*` dengan kredensial read-only database WDMS.
+- Isi `SECURITYAPP_API_BASE_URL` dan `SECURITYAPP_API_TOKEN`.
 
 Jangan commit file `.env`, token, password, atau kredensial lainnya.
 
-Generate application key:
+Install dependency dan siapkan key:
 
 ```powershell
 composer install
 php artisan key:generate
+npm install
 ```
 
-## Menjalankan dengan Docker (direkomendasikan)
+## Menjalankan lokal di Windows (direkomendasikan)
 
-Pastikan Docker Desktop berjalan, lalu:
+Gunakan PostgreSQL Windows yang sudah terpasang. Jika PostgreSQL Windows berjalan pada port standar, gunakan `DB_HOST=127.0.0.1` dan `DB_PORT=5432`. Pastikan database dan user pada `.env` sudah dibuat.
+
+Jalankan migrasi:
 
 ```powershell
-docker compose up -d --build
+php artisan migrate
 ```
 
-Docker Compose akan:
-1. Menjalankan PostgreSQL 17.
-2. Menunggu PostgreSQL siap.
-3. Membangun aplikasi Laravel dari root repository.
-4. Menjalankan migrasi database saat container aplikasi mulai.
-5. Menyediakan dashboard di http://localhost:8000.
-
-Periksa status:
+Jalankan Laravel di terminal pertama:
 
 ```powershell
-docker compose ps
-docker compose logs -f checklog-sync-manager
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Hentikan aplikasi:
+Jalankan Vite di terminal PowerShell kedua:
 
 ```powershell
-docker compose down
+npm run dev
 ```
 
-Data PostgreSQL tetap tersimpan di named volume `checklog_sync_pgdata`. Jangan gunakan `docker compose down -v` kecuali memang ingin menghapus data database.
+Biarkan kedua terminal tetap berjalan. Buka http://127.0.0.1:8000.
 
-## Menjalankan Laravel langsung dari PowerShell
+Untuk membuat asset production:
 
-Jika ingin menjalankan PHP di host Windows, jalankan PostgreSQL saja melalui Docker:
+```powershell
+npm run build
+```
+
+## Menggunakan PostgreSQL Docker (opsional)
+
+Compose hanya menyediakan database pada port host `5433`; tidak menjalankan aplikasi Laravel. Pastikan `.env` menggunakan `DB_HOST=127.0.0.1` dan `DB_PORT=5433` jika memakai database Docker.
 
 ```powershell
 docker compose up -d db
 php artisan migrate
-php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Pastikan `DB_HOST=127.0.0.1` di file `.env`. Buka http://127.0.0.1:8000.
+Hentikan database Docker tanpa menghapus data:
+
+```powershell
+docker compose stop db
+```
+
+Data PostgreSQL tersimpan di named volume `checklog_sync_pgdata`. Jangan gunakan `docker compose down -v` kecuali memang ingin menghapus data database.
 
 ## Endpoint dashboard
 
-- `GET /` — dashboard.
+- `GET /` — shell dashboard React.
 - `GET /api/status` — status konfigurasi.
 - `GET /api/logs` — riwayat sinkronisasi.
-- `POST /api/sync` — pemicu sinkronisasi.
+- `GET /api/settings/schedule` — pengaturan jadwal.
+- `PUT /api/settings/schedule` — menyimpan pengaturan jadwal.
+- `POST /api/sync` — pemicu sinkronisasi (belum aktif sampai integrasi selesai).
 
 ## Status integrasi dan keamanan
 
-Mesin sinkronisasi masih perlu diintegrasikan dengan aturan dari script `SecurityApp_CheckLog_Sync.py`. Jangan menganggap tombol/API sinkronisasi sudah mengirim data produksi sebelum integrasi tersebut selesai dan diuji.
+Mesin sinkronisasi masih perlu diintegrasikan dengan aturan dari script `SecurityApp_CheckLog_Sync.py`. Endpoint sinkronisasi saat ini belum mengirim data. Jangan menganggap sinkronisasi produksi sudah berjalan sebelum integrasi selesai dan diuji.
 
-Dashboard dan endpoint API saat ini belum dilengkapi autentikasi. Port Docker hanya di-bind ke `127.0.0.1`; jangan expose aplikasi ke internet atau jaringan yang tidak tepercaya sebelum autentikasi dan otorisasi diterapkan.
+Dashboard dan endpoint API saat ini belum dilengkapi autentikasi. Jangan expose aplikasi ke internet atau jaringan yang tidak tepercaya sebelum autentikasi dan otorisasi diterapkan.
 
 ## Catatan keamanan kredensial
 
-File `.env` sempat masuk ke riwayat Git. File tersebut sudah dihapus dari versi terbaru dan diabaikan oleh Git, tetapi isi commit lama masih dapat dilihat di riwayat repository. Setelah menarik perubahan ini, buat `APP_KEY` baru dan ganti kredensial apa pun yang pernah dimasukkan ke file `.env` yang ter-commit.
+File `.env` pernah masuk ke riwayat Git. Walaupun file tersebut sudah dihapus dari versi terbaru dan diabaikan Git, isi commit lama masih dapat dilihat di riwayat repository. Ganti kredensial apa pun yang pernah dimasukkan ke file `.env` yang ter-commit.
