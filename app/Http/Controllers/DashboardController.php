@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\SyncRun;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Http;
-use Illuminate\\View\\View;
+use App\Models\SyncRun;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\View\View;
 use Throwable;
 
 class DashboardController extends Controller
@@ -183,7 +183,7 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function sync(\\App\\Services\\ChecklogSyncService $service): JsonResponse
+    public function sync(\App\Services\ChecklogSyncService $service): JsonResponse
     {
         $run = SyncRun::query()->create([
             'started_at' => now(),
