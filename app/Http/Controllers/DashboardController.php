@@ -1,20 +1,20 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Models\SyncRun;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
+use App\\Models\\SyncRun;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\View\\View;
 
 class DashboardController extends Controller
 {
     public function index(): View
     {
-        return view('dashboard', [
-            'runs' => SyncRun::query()->latest()->limit(50)->get(),
-        ]);
+        // The React shell must render independently from database availability.
+        // Dashboard data is loaded asynchronously through the API endpoints.
+        return view('dashboard');
     }
 
     public function status(): JsonResponse
