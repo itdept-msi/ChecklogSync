@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\SyncRun;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -38,6 +41,47 @@ class DashboardController extends Controller
     {
         return response()->json([
             'items' => SyncRun::query()->latest()->limit(100)->get(),
+        ]);
+    }
+
+    public function scheduleSettings(): JsonResponse
+    {
+        $settings = DB::table('sync_settings')->where('id', 1)->first();
+
+        return response()->json([
+            'enabled' => (bool) ($settings->enabled ?? true),
+            'run_times' => json_decode($settings->run_times ?? '["07:30","15:30","23:30"]', true),
+            'timezone' => 'Asia/Jakarta',
+        ]);
+    }
+
+    public function updateScheduleSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'run_times' => ['required', 'array', 'size:3'],
+            'run_times.*' => ['required', 'date_format:H:i', 'distinct'],
+        ]);
+
+        $times = $validated['run_times'];
+        sort($times);
+
+        DB::table('sync_settings')->updateOrInsert(
+            ['id' => 1],
+            [
+                'enabled' => $validated['enabled'],
+                'run_times' => json_encode($times),
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Pengaturan jadwal berhasil disimpan.',
+            'enabled' => (bool) $validated['enabled'],
+            'run_times' => $times,
+            'timezone' => 'Asia/Jakarta',
         ]);
     }
 
