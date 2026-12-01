@@ -6,7 +6,6 @@ use App\Models\SyncRun;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -47,10 +46,19 @@ class DashboardController extends Controller
     public function scheduleSettings(): JsonResponse
     {
         $settings = DB::table('sync_settings')->where('id', 1)->first();
+        $stored = json_decode($settings->run_times ?? '["07:30","15:30","23:30"]', true) ?: [];
+        $defaults = ['Sinkronisasi pertama', 'Sinkronisasi kedua', 'Sinkronisasi ketiga'];
+        $schedules = array_values(array_map(
+            fn ($item, $index) => is_string($item)
+                ? ['time' => $item, 'description' => $defaults[$index] ?? 'Sinkronisasi']
+                : ['time' => $item['time'] ?? '', 'description' => $item['description'] ?? ($defaults[$index] ?? 'Sinkronisasi')],
+            $stored,
+            array_keys($stored)
+        ));
 
         return response()->json([
             'enabled' => (bool) ($settings->enabled ?? true),
-            'run_times' => json_decode($settings->run_times ?? '["07:30","15:30","23:30"]', true),
+            'run_times' => $schedules,
             'timezone' => 'Asia/Jakarta',
         ]);
     }
@@ -60,17 +68,18 @@ class DashboardController extends Controller
         $validated = $request->validate([
             'enabled' => ['required', 'boolean'],
             'run_times' => ['required', 'array', 'size:3'],
-            'run_times.*' => ['required', 'date_format:H:i', 'distinct'],
+            'run_times.*.time' => ['required', 'date_format:H:i', 'distinct'],
+            'run_times.*.description' => ['required', 'string', 'max:100'],
         ]);
 
-        $times = $validated['run_times'];
-        sort($times);
+        $schedules = $validated['run_times'];
+        usort($schedules, fn ($a, $b) => strcmp($a['time'], $b['time']));
 
         DB::table('sync_settings')->updateOrInsert(
             ['id' => 1],
             [
                 'enabled' => $validated['enabled'],
-                'run_times' => json_encode($times),
+                'run_times' => json_encode($schedules),
                 'updated_at' => now(),
                 'created_at' => now(),
             ]
@@ -80,7 +89,7 @@ class DashboardController extends Controller
             'ok' => true,
             'message' => 'Pengaturan jadwal berhasil disimpan.',
             'enabled' => (bool) $validated['enabled'],
-            'run_times' => $times,
+            'run_times' => $schedules,
             'timezone' => 'Asia/Jakarta',
         ]);
     }
