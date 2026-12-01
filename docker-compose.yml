@@ -1,0 +1,34 @@
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: checklog-sync-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: checklog_sync
+      POSTGRES_USER: checklog_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - checklog_sync_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U checklog_user -d checklog_sync"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  checklog-sync-manager:
+    build: .
+    container_name: securityapp-checklog-sync-manager
+    restart: unless-stopped
+    env_file:
+      - ./laravel/.env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./laravel/storage:/var/www/html/storage
+
+volumes:
+  checklog_sync_pgdata:
