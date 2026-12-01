@@ -11,7 +11,6 @@ type StatusCheck = {
 type StatusResponse = {
     ready: boolean;
     checks: StatusCheck[];
-    sync_engine?: string;
 };
 type LogItem = {
     id: number;
@@ -70,6 +69,7 @@ function App() {
     const [enabled, setEnabled] = useState(true);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [syncing, setSyncing] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
 
@@ -143,7 +143,23 @@ function App() {
         }
     };
 
-    const syncEngineReady = status?.sync_engine === 'ready';
+    const syncEngineReady = status?.ready === true;
+
+    const runSync = async () => {
+        setSyncing(true);
+        setError('');
+        setMessage('');
+        try {
+            const result = await request<{ message: string }>('/api/sync', { method: 'POST' });
+            setMessage(result.message || 'Sinkronisasi selesai.');
+            await refresh();
+        } catch (e) {
+            setError(e instanceof Error ? e.message : 'Sinkronisasi gagal.');
+            await refresh();
+        } finally {
+            setSyncing(false);
+        }
+    };
 
     return (
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -195,13 +211,14 @@ function App() {
                     <p className="mt-2 text-sm text-slate-500">Jalankan proses sinkronisasi secara manual.</p>
                     <button
                         type="button"
-                        disabled={!syncEngineReady}
-                        title={!syncEngineReady ? 'Mesin sinkronisasi belum tersedia.' : undefined}
+                        onClick={() => void runSync()}
+                        disabled={!syncEngineReady || syncing}
+                        title={!syncEngineReady ? 'Pastikan semua koneksi siap.' : undefined}
                         className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                     >
-                        Jalankan Sinkronisasi
+                        {syncing ? 'Sedang Sinkronisasi...' : 'Jalankan Sinkronisasi'}
                     </button>
-                    {!syncEngineReady && <p className="mt-3 text-xs text-amber-700">Mesin sinkronisasi belum terintegrasi. Tombol akan tersedia setelah Backend siap.</p>}
+                    {!syncEngineReady && <p className="mt-3 text-xs text-amber-700">Tombol aktif setelah database lokal, WDMS, dan API SecurityApp berhasil terhubung.</p>}
                 </article>
             </section>
 
