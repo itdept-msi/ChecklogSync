@@ -34,7 +34,9 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
         ...options,
         headers: {
             Accept: 'application/json',
+            'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '',
             ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
+            ...options?.headers,
         },
     });
     const data = await response.json().catch(() => ({}));
