@@ -99,6 +99,26 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Database sumber checklog dari server WDMS (PostgreSQL lokal).
+        // Koneksi ini hanya digunakan untuk membaca data WDMS.
+        'wdms' => [
+            'driver' => 'pgsql',
+            'url' => env('WDMS_URL'),
+            'host' => env('WDMS_HOST', 'host.docker.internal'),
+            'port' => env('WDMS_PORT', '5432'),
+            'database' => env('WDMS_DATABASE', 'postgres'),
+            'username' => env('WDMS_USERNAME', 'postgres'),
+            'password' => env('WDMS_PASSWORD', ''),
+            'charset' => env('WDMS_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => env('WDMS_SEARCH_PATH', 'public'),
+            'sslmode' => env('WDMS_SSLMODE', 'prefer'),
+            'options' => extension_loaded('pdo_pgsql') ? array_filter([
+                PDO::ATTR_TIMEOUT => (int) env('WDMS_TIMEOUT', 10),
+            ]) : [],
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
