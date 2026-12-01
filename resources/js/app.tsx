@@ -2,9 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 type Schedule = { time: string; description: string };
+type StatusCheck = {
+    key: string;
+    label: string;
+    status: 'connected' | 'reachable' | 'not_configured' | 'auth_error' | 'error' | 'pending';
+    message: string;
+};
 type StatusResponse = {
     ready: boolean;
-    configuration_issues?: string[];
+    checks: StatusCheck[];
     sync_engine?: string;
 };
 type LogItem = {
@@ -148,13 +154,33 @@ function App() {
                 <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h2 className="text-lg font-semibold">Status konfigurasi</h2>
                     <p className="mt-2 text-sm text-slate-500">
-                        {status?.ready ? 'Konfigurasi dasar tersedia.' : 'Periksa konfigurasi koneksi sebelum menjalankan sinkronisasi.'}
+                        Pemeriksaan koneksi database lokal, database WDMS, dan API SecurityApp.
                     </p>
-                    {status?.configuration_issues?.length ? (
-                        <ul className="mt-4 list-inside list-disc space-y-1 text-sm text-amber-700">
-                            {status.configuration_issues.map(issue => <li key={issue}>{issue}</li>)}
-                        </ul>
-                    ) : null}
+                    <div className="mt-5 space-y-4">
+                        {(status?.checks || []).map(check => {
+                            const good = check.status === 'connected' || check.status === 'reachable';
+                            const label = check.status === 'connected' ? 'Terhubung'
+                                : check.status === 'reachable' ? 'Merespons'
+                                : check.status === 'not_configured' ? 'Belum dikonfigurasi'
+                                : check.status === 'auth_error' ? 'Token ditolak'
+                                : check.status === 'pending' ? 'Belum terintegrasi'
+                                : 'Gagal';
+                            const tone = good ? 'text-emerald-700 bg-emerald-50'
+                                : check.status === 'pending' || check.status === 'not_configured'
+                                    ? 'text-amber-700 bg-amber-50'
+                                    : 'text-rose-700 bg-rose-50';
+                            return (
+                                <div key={check.key} className="flex flex-col gap-1 border-b border-slate-100 pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
+                                    <div>
+                                        <p className="text-sm font-medium text-slate-800">{check.label}</p>
+                                        <p className="mt-1 text-xs leading-5 text-slate-500">{check.message}</p>
+                                    </div>
+                                    <span className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>
+                                </div>
+                            );
+                        })}
+                        {!status && loading && <p className="text-sm text-slate-500">Memeriksa konfigurasi...</p>}
+                    </div>
                 </article>
                 <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h2 className="text-lg font-semibold">Sinkronisasi manual</h2>
