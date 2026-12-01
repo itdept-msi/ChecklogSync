@@ -1,8 +1,17 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+$settings = DB::table('sync_settings')->where('id', 1)->first();
+
+if ($settings && $settings->enabled) {
+    $times = json_decode($settings->run_times, true) ?: [];
+
+    foreach ($times as $time) {
+        Schedule::command('checklog:sync')
+            ->dailyAt($time)
+            ->timezone('Asia/Jakarta')
+            ->withoutOverlapping();
+    }
+}
