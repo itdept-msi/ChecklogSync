@@ -30,7 +30,6 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
         headers: {
             Accept: 'application/json',
             ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
-            ...options?.headers,
         },
     });
     const data = await response.json().catch(() => ({}));
