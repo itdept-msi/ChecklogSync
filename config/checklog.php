@@ -14,7 +14,10 @@ return [
     'wdms_lookback_days' => (int) env('WDMS_LOOKBACK_DAYS', 7),
 
     'securityapp_api_base_url' => rtrim((string) env('SECURITYAPP_API_BASE_URL'), '/'),
-    'securityapp_api_token' => env('SECURITYAPP_API_TOKEN'),
-    'securityapp_api_endpoint' => env('SECURITYAPP_API_ENDPOINT', '/api/integrations/checklogs'),
+    'securityapp_api_username' => env('SECURITYAPP_API_USERNAME'),
+    'securityapp_api_password' => env('SECURITYAPP_API_PASSWORD'),
+    'securityapp_api_login_endpoint' => env('SECURITYAPP_API_LOGIN_ENDPOINT', '/api/auth'),
+    'securityapp_api_me_endpoint' => env('SECURITYAPP_API_ME_ENDPOINT', '/api/me'),
+    'securityapp_api_sync_endpoint' => env('SECURITYAPP_API_SYNC_ENDPOINT', '/api/checklogs/sync'),
     'batch_size' => (int) env('CHECKLOG_SYNC_BATCH_SIZE', 500),
 ];
