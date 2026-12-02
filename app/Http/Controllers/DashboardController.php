@@ -74,37 +74,52 @@ class DashboardController extends Controller
             }
         }
 
-        // POST kosong hanya untuk menguji route + token; validasi payload diharapkan 422.
+        // Login memakai akun integrasi, lalu validasi bearer token melalui GET /api/me.
         $apiUrl = trim((string) config('checklog.securityapp_api_base_url'));
-        $apiToken = (string) config('checklog.securityapp_api_token');
-        if ($apiUrl === '' || $apiToken === '') {
+        $apiUsername = (string) config('checklog.securityapp_api_username');
+        $apiPassword = (string) config('checklog.securityapp_api_password');
+        if ($apiUrl === '' || $apiUsername === '' || $apiPassword === '') {
             $checks[] = [
                 'key' => 'securityapp_api',
                 'label' => 'API SecurityApp',
                 'status' => 'not_configured',
-                'message' => 'Lengkapi SECURITYAPP_API_BASE_URL dan SECURITYAPP_API_TOKEN.',
+                'message' => 'Lengkapi SECURITYAPP_API_BASE_URL, SECURITYAPP_API_USERNAME, dan SECURITYAPP_API_PASSWORD.',
             ];
         } else {
             try {
-                $response = Http::acceptJson()
-                    ->withToken($apiToken)
-                    ->timeout(10)
-                    ->post($apiUrl . config('checklog.securityapp_api_endpoint'), ['records' => []]);
+                $loginResponse = Http::acceptJson()
+                    ->asJson()
+                    ->connectTimeout(10)
+                    ->timeout(15)
+                    ->post($apiUrl . config('checklog.securityapp_api_login_endpoint'), [
+                        'username' => $apiUsername,
+                        'password' => $apiPassword,
+                    ]);
 
-                $apiStatus = match (true) {
-                    $response->status() === 401 || $response->status() === 403 => 'auth_error',
-                    $response->status() === 404 => 'error',
-                    $response->status() === 422 => 'reachable',
-                    default => $response->successful() ? 'reachable' : 'error',
-                };
+                if (! $loginResponse->successful() || ! filled($loginResponse->json('token'))) {
+                    $status = in_array($loginResponse->status(), [401, 403], true) ? 'auth_error' : 'error';
+                    $message = $status === 'auth_error'
+                        ? 'Login akun integrasi ditolak. Periksa username, password, status akun, dan pengaturan sertifikat perangkat.'
+                        : 'Login ke SecurityApp gagal (HTTP ' . $loginResponse->status() . ').';
+                } else {
+                    $token = (string) $loginResponse->json('token');
+                    $meResponse = Http::acceptJson()
+                        ->withToken($token)
+                        ->connectTimeout(10)
+                        ->timeout(15)
+                        ->get($apiUrl . config('checklog.securityapp_api_me_endpoint'));
+
+                    $status = $meResponse->successful() ? 'reachable' : (in_array($meResponse->status(), [401, 403], true) ? 'auth_error' : 'error');
+                    $message = $status === 'reachable'
+                        ? 'Login berhasil dan token API SecurityApp valid.'
+                        : 'Verifikasi token API SecurityApp gagal (HTTP ' . $meResponse->status() . ').';
+                }
 
                 $checks[] = [
                     'key' => 'securityapp_api',
                     'label' => 'API SecurityApp',
-                    'status' => $apiStatus,
-                    'message' => $apiStatus === 'reachable'
-                        ? 'Endpoint integrasi merespons dan token diterima.'
-                        : 'Pemeriksaan endpoint integrasi gagal (HTTP ' . $response->status() . ').',
+                    'status' => $status,
+                    'message' => $message,
                 ];
             } catch (Throwable $exception) {
                 report($exception);
