@@ -18,3 +18,7 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
 Route::get('/', [DashboardController::class, 'index'])
     ->middleware('auth')
     ->name('dashboard');
+
+Route::get('/settings/schedule', [DashboardController::class, 'index'])
+    ->middleware('auth')
+    ->name('settings.schedule');
