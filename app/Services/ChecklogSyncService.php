@@ -19,7 +19,8 @@ class ChecklogSyncService
             'checklog.wdms_username',
             'checklog.wdms_password',
             'checklog.securityapp_api_base_url',
-            'checklog.securityapp_api_token',
+            'checklog.securityapp_api_username',
+            'checklog.securityapp_api_password',
         ] as $key) {
             if (blank(config($key))) {
                 throw new RuntimeException("Konfigurasi belum lengkap: {$key}");
@@ -60,7 +61,7 @@ class ChecklogSyncService
             $date = $punch->format('Y-m-d');
             $key = strtolower($employeeCode) . '|' . $date;
 
-            if (!isset($grouped[$key])) {
+            if (! isset($grouped[$key])) {
                 $grouped[$key] = [
                     'employeeCode' => $employeeCode,
                     'attendanceDate' => $date,
@@ -78,13 +79,14 @@ class ChecklogSyncService
             }
         }
 
+        // Endpoint SecurityApp menerima memberCode, attendanceDate, dan checkInTime.
+        // Check-out tidak dikirim karena endpoint tersebut belum memproses checkOutTime.
         $records = [];
         foreach ($grouped as $item) {
             $records[] = [
-                'employeeCode' => $item['employeeCode'],
+                'memberCode' => $item['employeeCode'],
                 'attendanceDate' => $item['attendanceDate'],
                 'checkInTime' => $item['first']->format('H:i:s'),
-                'checkOutTime' => $item['last']->format('H:i:s'),
             ];
         }
 
@@ -98,7 +100,8 @@ class ChecklogSyncService
             ];
         }
 
-        $endpoint = config('checklog.securityapp_api_base_url') . config('checklog.securityapp_api_endpoint');
+        $baseUrl = rtrim((string) config('checklog.securityapp_api_base_url'), '/');
+        $token = $this->login($baseUrl);
         $batchSize = max(1, min(1000, (int) config('checklog.batch_size', 500)));
         $sent = 0;
         $failed = 0;
@@ -107,12 +110,23 @@ class ChecklogSyncService
         foreach (array_chunk($records, $batchSize) as $batch) {
             $response = Http::acceptJson()
                 ->asJson()
-                ->withToken((string) config('checklog.securityapp_api_token'))
+                ->withToken($token)
                 ->connectTimeout(10)
                 ->timeout(60)
-                ->post($endpoint, ['records' => $batch]);
+                ->post($baseUrl . config('checklog.securityapp_api_sync_endpoint'), ['records' => $batch]);
 
-            if (!$response->successful() && $response->status() !== 207) {
+            // Token mungkin telah diganti oleh login lain; login ulang dan retry batch ini sekali.
+            if ($response->status() === 401) {
+                $token = $this->login($baseUrl);
+                $response = Http::acceptJson()
+                    ->asJson()
+                    ->withToken($token)
+                    ->connectTimeout(10)
+                    ->timeout(60)
+                    ->post($baseUrl . config('checklog.securityapp_api_sync_endpoint'), ['records' => $batch]);
+            }
+
+            if (! $response->successful() && $response->status() !== 207) {
                 throw new RuntimeException(
                     'API SecurityApp menolak batch checklog (HTTP ' . $response->status() . '): '
                     . Str::limit((string) $response->body(), 1000)
@@ -120,14 +134,17 @@ class ChecklogSyncService
             }
 
             $data = $response->json('data', []);
-            $sent += (int) ($data['insertedCount'] ?? 0);
-            $failed += (int) ($data['rejectedCount'] ?? 0);
+            $inserted = (int) ($data['totalInserted'] ?? 0);
+            $duplicate = (int) ($data['totalDuplicate'] ?? 0);
+            $ignored = (int) ($data['totalIgnoredNotScheduled'] ?? 0);
+            $sent += $inserted;
+            $failed += $ignored;
             $messages[] = sprintf(
-                'Batch %d: %d masuk, %d duplikat, %d ditolak.',
+                'Batch %d: %d masuk, %d duplikat, %d diabaikan karena tidak terjadwal.',
                 count($messages) + 1,
-                (int) ($data['insertedCount'] ?? 0),
-                (int) ($data['duplicateCount'] ?? 0),
-                (int) ($data['rejectedCount'] ?? 0)
+                $inserted,
+                $duplicate,
+                $ignored
             );
         }
 
@@ -139,9 +156,32 @@ class ChecklogSyncService
         ];
     }
 
+    private function login(string $baseUrl): string
+    {
+        $response = Http::acceptJson()
+            ->asJson()
+            ->connectTimeout(10)
+            ->timeout(15)
+            ->post($baseUrl . config('checklog.securityapp_api_login_endpoint'), [
+                'username' => config('checklog.securityapp_api_username'),
+                'password' => config('checklog.securityapp_api_password'),
+            ]);
+
+        $token = $response->json('token');
+        if (! $response->successful() || ! is_string($token) || $token === '') {
+            $status = $response->status();
+            $message = in_array($status, [401, 403], true)
+                ? 'Login akun integrasi SecurityApp ditolak. Pastikan akun aktif dan requiresDeviceCertificate=false.'
+                : 'Login ke SecurityApp gagal (HTTP ' . $status . ').';
+            throw new RuntimeException($message);
+        }
+
+        return $token;
+    }
+
     private function identifier(string $value): string
     {
-        if ($value === '' || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $value)) {
+        if ($value === '' || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?$/', $value)) {
             throw new RuntimeException('Nama tabel atau kolom WDMS tidak valid: ' . $value);
         }
 
