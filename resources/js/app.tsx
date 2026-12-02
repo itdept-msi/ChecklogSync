@@ -146,6 +146,7 @@ function App() {
     };
 
     const syncEngineReady = status?.ready === true;
+    const isSchedulePage = window.location.pathname === '/settings/schedule';
 
     const runSync = async () => {
         setSyncing(true);
@@ -163,6 +164,64 @@ function App() {
         }
     };
 
+    if (isSchedulePage) {
+        return (
+            <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+                <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Checklog Sync Manager</p>
+                        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Pengaturan Jadwal Otomatis</h1>
+                        <p className="mt-2 text-sm text-slate-500">Atur waktu sinkronisasi harian dan status otomatisasi.</p>
+                    </div>
+                    <nav className="flex flex-wrap gap-2">
+                        <a href="/" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Dashboard</a>
+                        <a href="/settings/schedule" aria-current="page" className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">Pengaturan Jadwal</a>
+                    </nav>
+                </header>
+                {error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+            <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="mb-5">
+                    <h2 className="text-lg font-semibold">Pengaturan Jadwal Otomatis</h2>
+                    <p className="mt-1 text-sm text-slate-500">Atur waktu dan keterangan setiap proses sinkronisasi. Zona waktu mengikuti Asia/Jakarta.</p>
+                </div>
+                <label className="mb-5 flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
+                    <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                    Aktifkan sinkronisasi otomatis
+                </label>
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[620px] text-left text-sm">
+                        <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                            <tr><th className="w-16 px-3 py-3">No.</th><th className="w-56 px-3 py-3">Waktu</th><th className="px-3 py-3">Keterangan</th></tr>
+                        </thead>
+                        <tbody>
+                            {schedules.map((item, index) => (
+                                <tr key={index} className="border-b border-slate-100 last:border-0">
+                                    <td className="px-3 py-3 text-slate-500">{index + 1}</td>
+                                    <td className="px-3 py-3"><input type="time" value={item.time} onChange={e => updateSchedule(index, 'time', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></td>
+                                    <td className="px-3 py-3"><input type="text" maxLength={100} value={item.description} onChange={e => updateSchedule(index, 'description', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                <p className="mt-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-800">Ketiga jadwal dijalankan setiap hari sesuai waktu yang tersimpan (WIB). Waktu harus berbeda satu sama lain.</p>
+                <div className="mt-5 flex flex-wrap gap-3">
+                    <button type="button" onClick={saveSchedule} disabled={saving || loading} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan Jadwal'}</button>
+                    <button type="button" onClick={reloadSchedule} disabled={loading} className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50">Muat Ulang</button>
+                </div>
+                {message && <p role="status" className="mt-3 text-sm text-emerald-700">{message}</p>}
+                <div className="mt-6">
+                    <h3 className="text-sm font-semibold text-slate-700">Jadwal tersimpan</h3>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                        {schedules.map((item, index) => <div key={index} className="min-w-36 rounded-xl bg-slate-50 px-4 py-3"><strong className="block text-lg text-slate-900">{item.time || '--:--'}</strong><span className="text-xs text-slate-500">{item.description}</span></div>)}
+                    </div>
+                </div>
+            </section>
+                <footer className="py-6 text-center text-xs text-slate-400">Checklog Sync Manager · Zona waktu Asia/Jakarta</footer>
+            </main>
+        );
+    }
+
     return (
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -171,7 +230,10 @@ function App() {
                     <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Checklog Sync Manager</h1>
                     <p className="mt-2 text-sm text-slate-500">Pemantauan sinkronisasi WDMS ke SecurityApp</p>
                 </div>
-                <StatusPill ready={!!status?.ready} />
+                <div className="flex flex-wrap items-center gap-3">
+                    <a href="/settings/schedule" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Pengaturan Jadwal</a>
+                    <StatusPill ready={!!status?.ready} />
+                </div>
             </header>
 
             {error && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
@@ -224,44 +286,7 @@ function App() {
                 </article>
             </section>
 
-            <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="mb-5">
-                    <h2 className="text-lg font-semibold">Pengaturan Jadwal Otomatis</h2>
-                    <p className="mt-1 text-sm text-slate-500">Atur waktu dan keterangan setiap proses sinkronisasi. Zona waktu mengikuti Asia/Jakarta.</p>
-                </div>
-                <label className="mb-5 flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
-                    <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                    Aktifkan sinkronisasi otomatis
-                </label>
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[620px] text-left text-sm">
-                        <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                            <tr><th className="w-16 px-3 py-3">No.</th><th className="w-56 px-3 py-3">Waktu</th><th className="px-3 py-3">Keterangan</th></tr>
-                        </thead>
-                        <tbody>
-                            {schedules.map((item, index) => (
-                                <tr key={index} className="border-b border-slate-100 last:border-0">
-                                    <td className="px-3 py-3 text-slate-500">{index + 1}</td>
-                                    <td className="px-3 py-3"><input type="time" value={item.time} onChange={e => updateSchedule(index, 'time', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></td>
-                                    <td className="px-3 py-3"><input type="text" maxLength={100} value={item.description} onChange={e => updateSchedule(index, 'description', e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-                <p className="mt-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-800">Ketiga jadwal dijalankan setiap hari sesuai waktu yang tersimpan (WIB). Waktu harus berbeda satu sama lain.</p>
-                <div className="mt-5 flex flex-wrap gap-3">
-                    <button type="button" onClick={saveSchedule} disabled={saving || loading} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan Jadwal'}</button>
-                    <button type="button" onClick={reloadSchedule} disabled={loading} className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50">Muat Ulang</button>
-                </div>
-                {message && <p role="status" className="mt-3 text-sm text-emerald-700">{message}</p>}
-                <div className="mt-6">
-                    <h3 className="text-sm font-semibold text-slate-700">Jadwal tersimpan</h3>
-                    <div className="mt-3 flex flex-wrap gap-3">
-                        {schedules.map((item, index) => <div key={index} className="min-w-36 rounded-xl bg-slate-50 px-4 py-3"><strong className="block text-lg text-slate-900">{item.time || '--:--'}</strong><span className="text-xs text-slate-500">{item.description}</span></div>)}
-                    </div>
-                </div>
-            </section>
+
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
